@@ -1,8 +1,38 @@
 "use strict";
-// The NGC Hub runs in a sandboxed Google iframe where downloads and sharing are often blocked.
-// It posts the finished poster here; this top page shows it full screen, ready to save or screenshot.
+// The NGC Hub runs in a sandboxed Google iframe: third-party storage there is wiped or partitioned by
+// many browsers (so players were logged out after switching app), and downloads are often blocked.
+// This first-party page keeps the session token and shows the finished poster full screen.
 (() => {
   const allowed = window.ngcPosterOrigins || /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
+  const frame = document.querySelector("iframe");
+  // Only the Hub inside our own iframe may talk to us: right origin and a window nested in that frame.
+  const fromHub = (event) => {
+    if (!allowed.test(event.origin) || !frame) return false;
+    let current = event.source;
+    for (let depth = 0; current && depth < 6; depth += 1) {
+      if (current === frame.contentWindow) return true;
+      if (current === current.parent) return false;
+      current = current.parent;
+    }
+    return false;
+  };
+  const tokenKey = (role) => `ngcSession:${role === "r4" ? "r4" : "player"}`;
+  window.addEventListener("message", (event) => {
+    const data = event.data;
+    if (!data || (data.type !== "ngc-token-get" && data.type !== "ngc-token-set") || !fromHub(event)) return;
+    const key = tokenKey(data.role);
+    try {
+      if (data.type === "ngc-token-get") {
+        event.source.postMessage({ type: "ngc-token", role: data.role === "r4" ? "r4" : "player", token: localStorage.getItem(key) }, event.origin);
+      } else if (typeof data.token === "string" && /^[a-f0-9]{64}$/.test(data.token)) {
+        localStorage.setItem(key, data.token);
+      } else if (data.token === null) {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      if (data.type === "ngc-token-get") event.source.postMessage({ type: "ngc-token", role: data.role, token: null }, event.origin);
+    }
+  });
   const style = document.createElement("style");
   style.textContent = `
 .ngc-poster{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:#05060a}
@@ -57,9 +87,8 @@
   });
 
   window.addEventListener("message", (event) => {
-    if (!allowed.test(event.origin)) return;
     const data = event.data;
-    if (!data || data.type !== "ngc-poster" || !(data.image instanceof Blob)) return;
+    if (!data || data.type !== "ngc-poster" || !(data.image instanceof Blob) || !fromHub(event)) return;
     if (data.image.type !== "image/png" || data.image.size > 20 * 1024 * 1024) return;
     const name = typeof data.name === "string" && /^[\w.-]{1,80}\.png$/.test(data.name) ? data.name : "NGC-poster.png";
     hide();
