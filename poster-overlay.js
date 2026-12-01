@@ -17,6 +17,32 @@
     return false;
   };
   const tokenKey = (role) => `ngcSession:${role === "r4" ? "r4" : "player"}`;
+  // The Hub's language choice lives here too (first-party storage survives where the iframe's does not).
+  const LANGS = ["it", "fr", "en", "de"];
+  const TEXTS = {
+    it: ["Salva nella galleria", "Chiudi", "Poster della formazione: tieni premuto per salvarlo", "Non si apre?", "Apri l’Hub direttamente"],
+    fr: ["Enregistrer dans la galerie", "Fermer", "Affiche de la formation : appuie longuement pour l’enregistrer", "Ça ne s’ouvre pas ?", "Ouvrir le Hub directement"],
+    en: ["Save to gallery", "Close", "Lineup poster: press and hold to save it", "Not opening?", "Open the Hub directly"],
+    de: ["In Galerie speichern", "Schließen", "Aufstellungsposter: lange drücken zum Speichern", "Öffnet sich nicht?", "Hub direkt öffnen"]
+  };
+  const savedLang = () => {
+    try {
+      const value = localStorage.getItem("ngcLang");
+      if (LANGS.includes(value)) return value;
+    } catch { /* storage blocked */ }
+    return null;
+  };
+  window.addEventListener("message", (event) => {
+    const data = event.data;
+    if (!data || (data.type !== "ngc-lang-get" && data.type !== "ngc-lang-set") || !fromHub(event)) return;
+    if (data.type === "ngc-lang-get") {
+      const lang = savedLang();
+      if (lang) event.source.postMessage({ type: "ngc-lang", lang }, event.origin);
+    } else if (LANGS.includes(data.lang)) {
+      try { localStorage.setItem("ngcLang", data.lang); } catch { /* storage blocked */ }
+      translate(data.lang);
+    }
+  });
   window.addEventListener("message", (event) => {
     const data = event.data;
     if (!data || (data.type !== "ngc-token-get" && data.type !== "ngc-token-set") || !fromHub(event)) return;
@@ -59,6 +85,20 @@
   const picture = document.createElement("img");
   picture.alt = "Poster della formazione: tieni premuto per salvarlo";
   bar.append(save, close);
+  function translate(lang) {
+    const [saveText, closeText, altText, failText, linkText] = TEXTS[lang] || TEXTS.en;
+    document.documentElement.lang = lang;
+    save.textContent = saveText;
+    close.textContent = closeText;
+    picture.alt = altText;
+    const fallback = document.querySelector(".fallback");
+    const link = fallback?.querySelector("a");
+    if (link) {
+      link.textContent = linkText;
+      fallback.firstChild.nodeValue = `${failText} `;
+    }
+  }
+  translate(savedLang() || (LANGS.includes(navigator.language?.slice(0, 2)) ? navigator.language.slice(0, 2) : "en"));
   overlay.append(bar, picture);
   document.body.append(overlay);
   let current = null;
