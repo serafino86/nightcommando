@@ -18,13 +18,15 @@
   };
   const tokenKey = (role) => `ngcSession:${role === "r4" ? "r4" : "player"}`;
   // The Hub's language choice lives here too (first-party storage survives where the iframe's does not).
-  const LANGS = ["it", "fr", "en", "de", "ru"];
+  const LANGS = ["it", "fr", "en", "de", "ru", "tr"];
   const TEXTS = {
     it: ["Salva nella galleria", "Chiudi", "Poster della formazione: tieni premuto per salvarlo", "Non si apre?", "Apri l’Hub direttamente"],
     fr: ["Enregistrer dans la galerie", "Fermer", "Affiche de la formation : appuie longuement pour l’enregistrer", "Ça ne s’ouvre pas ?", "Ouvrir le Hub directement"],
     en: ["Save to gallery", "Close", "Lineup poster: press and hold to save it", "Not opening?", "Open the Hub directly"],
     de: ["In Galerie speichern", "Schließen", "Aufstellungsposter: lange drücken zum Speichern", "Öffnet sich nicht?", "Hub direkt öffnen"],
-    ru: ["Сохранить в галерею", "Закрыть", "Постер состава: нажми и удерживай, чтобы сохранить", "Не открывается?", "Открыть Хаб напрямую"]
+    ru: ["Сохранить в галерею", "Закрыть", "Постер состава: нажми и удерживай, чтобы сохранить", "Не открывается?", "Открыть Хаб напрямую"],
+    // Turkish is for players only: the poster bar (R4) stays in English, the fallback link is translated.
+    tr: ["Save to gallery", "Close", "Lineup poster: press and hold to save it", "Açılmıyor mu?", "Hub'ı doğrudan aç"]
   };
   const savedLang = () => {
     try {
